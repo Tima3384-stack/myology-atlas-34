@@ -129,7 +129,7 @@ function act(cmd){
  case 'again':startTest(T[n]);break
  case 'mistakes':startTest(wrongKeys(),true);break
  case 'endTest':jump(n+'/'+(idx+1));break
- case 'choose':show(title('Выбери билет')+'<div class="numbers">'+Array.from({length:35},(_,i)=>i===11?'<button class="num" disabled>12</button>':btn('ticket:'+(i+1),i+1,'num '+(i+1===n?'active':''))).join('')+'</div><p class="muted">Билет № 12 отсутствует в подборке.</p>');break
+ case 'choose':show(title('Выбери билет')+'<div class="numbers">'+Object.keys(T).map(num=>btn('ticket:'+num,num,'num '+(+num===n?'active':''))).join('')+'</div>');break
  case 'ticket':jump(arg);break
  case 'pick':goKey(arg);break
  case 'next':case 'prev':{const k=list[list.indexOf(key)+(op==='next'?1:-1)];if(k)goKey(k);break}
@@ -150,7 +150,7 @@ function act(cmd){
  ;(modal.open?modal:main).querySelector('.scene').adjust(op);break
  case 'close':modal.close();break
  case 'search':search();break
- case 'info':show(title('Об атласе')+'<p>34 билета, 340 заданий и 117 карточек. В атласе есть фотографии анатомических препаратов. Избранное хранится в этом браузере.</p><p>Бирюзовый круг отмечает структуру, номер на модели или место показа. Пунктиром обозначен ориентир. Изображение можно двигать и увеличивать.</p><p>Таймкод соответствует исходному видео. Фрагменты показаны без звука. Подписи участников требуют сверки с планшетами.</p><p>В билетах № 13, 15, 26 и 28 есть неясные строки. В № 26.8 приведены оба варианта. В № 27.8 сохранена нестандартная формулировка.</p><p>Основа — фотографии билетов, «планшеты.pdf», препараты и видео практических занятий.</p><p>Дополнительно использованы <a href="https://psmu.ru/upload/constructor/4c7/9j2f87tljl99o10drxvlo8mubkh2c6ot.pdf" target="_blank" rel="noopener">пособие ПГМУ</a>, <a href="https://www.ncbi.nlm.nih.gov/books/NBK556046/" target="_blank" rel="noopener">NCBI Bookshelf</a> и иллюстрации Грея '+[378,391,422].map(i=>'<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Gray'+i+'.png">'+i+'</a>').join(', ')+'.</p>');break
+ case 'info':show(title('Об атласе')+'<p>'+Object.keys(T).length+' билетов, '+Object.values(T).flat().length+' заданий и '+Object.keys(A).length+' карточек. В атласе есть фотографии анатомических препаратов. Избранное хранится в этом браузере.</p><p>Бирюзовый круг отмечает структуру, номер на модели или место показа. Пунктиром обозначен ориентир. Изображение можно двигать и увеличивать.</p><p>Таймкод соответствует исходному видео. Фрагменты показаны без звука. Подписи участников требуют сверки с планшетами.</p><p>В билетах № 13, 15, 26 и 28 есть неясные строки. В № 26.8 приведены оба варианта. В № 27.8 сохранена нестандартная формулировка.</p><p>Основа — фотографии билетов, «планшеты.pdf», препараты и видео практических занятий.</p><p>Дополнительно использованы <a href="https://psmu.ru/upload/constructor/4c7/9j2f87tljl99o10drxvlo8mubkh2c6ot.pdf" target="_blank" rel="noopener">пособие ПГМУ</a>, <a href="https://www.ncbi.nlm.nih.gov/books/NBK556046/" target="_blank" rel="noopener">NCBI Bookshelf</a> и иллюстрации Грея '+[378,391,422].map(i=>'<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Gray'+i+'.png">'+i+'</a>').join(', ')+'.</p>');break
  }}
 modal.onclose=()=>{if(modal.open)return;modal.innerHTML='';if(test)main.querySelector('.scene')?.repaint?.();else if(key)study()}
 
@@ -174,12 +174,12 @@ function shuffle(list){
 }
 // Keep alternatives close to the target without mixing a muscle with its own parts.
 function alternatives(k){
- const overlap=['bic bicl','tria tric','ts gas sol tg','ilp ili pso']
+ const overlap=['bic bicl','tria tric trm','ts gas sol tg','ilp ili pso']
  const pools=[
-  'pm pl mas tem','epi ocu oris zyg dao lao buc','dig myl sty omo sho sth thy','scm pla col scal med',
+  'pm pl mas tem','epi ocu oris zyg lls dao lao buc','dig myl sty omo sho sth thy','scm pla col scal med',
   'sm car isc pre','trap lat ere lev rhmin rhmaj sps spi ql','ql tra oe rect','alba vag ring ing',
   'pec pecmin scl sa ie','clav pet lum lc','cost dia sps spi ie','sub supra infra delt termaj termin',
-  'quad tri ax rad cub wrist uln','bic bicl bra cor tria tric','pron br fcr fcu fds ecr ed ecu',
+  'quad tri ax rad cub wrist uln','bic bicl bra cor tria tric trm','pron br fcr fcu fds ecr ed ecu apb',
   'pir qf gmed gmax tfl ilp ili pso','sp ml vl ilf fem ac pop cr','sar gra pect am al rf vm vlm bf st smb',
   'gas ts sol ta edl ehl pb plg'
  ]
