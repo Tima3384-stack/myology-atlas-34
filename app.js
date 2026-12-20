@@ -16,6 +16,7 @@ document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegi
 let saved=new Set;try{saved=new Set(JSON.parse(localStorage.myologySaved||'[]').filter(k=>A[k]))}catch{}
 const regions=['Голова','Шея','Туловище','Верхняя конечность','Нижняя конечность']
 let mode='ticket',last=1,n=1,idx=0,key='pm',side=0,quiz=false,answer=true,marks=true,filter=-1,video=false
+let test=null
 const dubious=['13.7','15.7','26.6','26.8','26.9','28.6']
 const btn=(act,text,cls='btn',i='')=>'<button class="'+cls+'" data-act="'+act+'">'+(i?icon(i):'')+text+'</button>'
 const ib=(act,lab,i,cls='square')=>'<button class="'+cls+'" data-act="'+act+'" aria-label="'+lab+'" title="'+lab+'">'+icon(i,21)+'</button>'
@@ -28,6 +29,13 @@ function jump(to){if(modal.open)modal.close();if(location.hash==='#'+to)route();
 function route(){
  if(modal.open)modal.close()
  const [m,v]=location.hash.slice(1).split('/')
+ if(m==='test'&&Object.hasOwn(T,v)){
+  mode='ticket';last=n=+v;quiz=false
+  $('#home').href='#'+n
+  document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('active',i===0))
+  startTest(T[n]);return
+ }
+ test=null
  mode=['atlas','saved'].includes(m)?m:'ticket'
  if(mode==='ticket'){n=Object.hasOwn(T,m)?+m:1;last=n;idx=+v>=1&&+v<=10&&Number.isInteger(+v)?v-1:0;key=T[n][idx]}
  else key=Object.hasOwn(A,v)?v:null
@@ -43,6 +51,7 @@ function render(){
  const pos=list.indexOf(key)
  document.title=(mode==='ticket'?'Билет № '+n:nameMode())+' · Миология'
  main.innerHTML='<div class="tools">'+(mode==='ticket'?btn('choose','Билет № '+n+icon('down',25),'ticket')+btn('original','<span>Фото билета</span>','btn camera','camera'):btn('back',nameMode(),'ticket','grid'))+btn('quiz',quiz?'Завершить':'Самопроверка','btn quiz push '+(quiz?'primary':''),'quiz')+'</div><div class="stage"><div><section class="panel study" id="study"></section><div class="step">'+btn('prev','Предыдущая')+btn('next','Следующая','btn primary')+'</div></div><aside><div class="panel"><div class="panehead"><h2>'+(mode==='ticket'?'Структуры билета':nameMode())+'</h2><span class="counter">'+(pos+1)+' из '+list.length+'</span></div><div class="list">'+list.map((k,i)=>'<button data-act="pick:'+k+'" class="item '+(k===key?'current':'')+'"><span class="badge">'+(i+1)+'</span><span>'+(quiz&&!(answer&&key===k)?'Структура '+(i+1):'<strong>'+A[k].l+'</strong><small>'+A[k].r+'</small>')+'</span>'+(saved.has(k)?icon('mark',16):'')+'</button>').join('')+'</div></div><div class="low">Бирюзовый круг — метка, пунктир — ориентир</div></aside></div>'
+ if(mode==='ticket')$('.tools').insertAdjacentHTML('beforeend',btn('test','Тест','btn primary launch'))
  $('.step button').disabled=pos===0;$('.step button:last-child').disabled=pos===list.length-1
  $('.camera')?.setAttribute('aria-label','Фото билета')
  if(mode!=='ticket')$('.list').scrollTop=Math.max(0,$('.current').offsetTop-$('.list').offsetTop-90)
@@ -109,11 +118,17 @@ function search(){
  if(!$('.results').childElementCount)$('.results').innerHTML='<p>Совпадений нет</p>'
  };input.oninput();input.onkeydown=e=>{if(e.key==='Enter')$('.result, .results button')?.click()}
 }
-function enlarge(){show(title(answer?A[key].l:'Самопроверка')+scene(true),true);setup(modal)}
+function enlarge(){show(title(answer?A[key].l:test?'Тест · Билет № '+n:'Самопроверка')+scene(true),true);if(test)modal.querySelector('.caption').remove();setup(modal)}
 function goKey(k){jump(mode==='ticket'?n+'/'+(T[n].indexOf(k)+1):mode+'/'+k)}
 function act(cmd){
  const [op,arg]=cmd.split(':'),list=mode==='ticket'?T[n]:keys()
  switch(op){
+ case 'test':jump('test/'+n);break
+ case 'chooseAnswer':chooseAnswer(+arg);break
+ case 'continueTest':if(test?.picks.length===test?.at+1){test.at++;testQuestion()}break
+ case 'again':startTest(T[n]);break
+ case 'mistakes':startTest(wrongKeys(),true);break
+ case 'endTest':jump(n+'/'+(idx+1));break
  case 'choose':show(title('Выбери билет')+'<div class="numbers">'+Array.from({length:35},(_,i)=>i===11?'<button class="num" disabled>12</button>':btn('ticket:'+(i+1),i+1,'num '+(i+1===n?'active':''))).join('')+'</div><p class="muted">Билет № 12 отсутствует в подборке.</p>');break
  case 'ticket':jump(arg);break
  case 'pick':goKey(arg);break
@@ -137,11 +152,134 @@ function act(cmd){
  case 'search':search();break
  case 'info':show(title('Об атласе')+'<p>34 билета, 340 заданий и 117 карточек. В атласе есть фотографии анатомических препаратов. Избранное хранится в этом браузере.</p><p>Бирюзовый круг отмечает структуру, номер на модели или место показа. Пунктиром обозначен ориентир. Изображение можно двигать и увеличивать.</p><p>Таймкод соответствует исходному видео. Фрагменты показаны без звука. Подписи участников требуют сверки с планшетами.</p><p>В билетах № 13, 15, 26 и 28 есть неясные строки. В № 26.8 приведены оба варианта. В № 27.8 сохранена нестандартная формулировка.</p><p>Основа — фотографии билетов, «планшеты.pdf», препараты и видео практических занятий.</p><p>Дополнительно использованы <a href="https://psmu.ru/upload/constructor/4c7/9j2f87tljl99o10drxvlo8mubkh2c6ot.pdf" target="_blank" rel="noopener">пособие ПГМУ</a>, <a href="https://www.ncbi.nlm.nih.gov/books/NBK556046/" target="_blank" rel="noopener">NCBI Bookshelf</a> и иллюстрации Грея '+[378,391,422].map(i=>'<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Gray'+i+'.png">'+i+'</a>').join(', ')+'.</p>');break
  }}
-modal.onclose=()=>{modal.innerHTML='';if(key)study()}
+modal.onclose=()=>{if(modal.open)return;modal.innerHTML='';if(test)main.querySelector('.scene')?.repaint?.();else if(key)study()}
 
 modal.addEventListener('click',e=>{const r=modal.getBoundingClientRect();if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()})
 document.onclick=e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act)}
 document.onkeydown=e=>{if(modal.open||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('video,input'))return
  if(e.key==='/'){e.preventDefault();search()}
+ if(test){
+  if(!e.repeat&&/^[1-4]$/.test(e.key))chooseAnswer(Number(e.key)-1)
+  if(!e.repeat&&e.key==='Enter'&&test.at<test.picks.length){e.preventDefault();act('continueTest')}
+  return
+ }
  if(key&&e.key==='ArrowRight')act('next');if(key&&e.key==='ArrowLeft')act('prev')}
+function shuffle(list){
+ const out=[...list]
+ for(let i=out.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[out[i],out[j]]=[out[j],out[i]]
+ }
+ return out
+}
+// Keep alternatives close to the target without mixing a muscle with its own parts.
+function alternatives(k){
+ const overlap=['bic bicl','tria tric','ts gas sol tg','ilp ili pso']
+ const pools=[
+  'pm pl mas tem','epi ocu oris zyg dao lao buc','dig myl sty omo sho sth thy','scm pla col scal med',
+  'sm car isc pre','trap lat ere lev rhmin rhmaj sps spi ql','ql tra oe rect','alba vag ring ing',
+  'pec pecmin scl sa ie','clav pet lum lc','cost dia sps spi ie','sub supra infra delt termaj termin',
+  'quad tri ax rad cub wrist uln','bic bicl bra cor tria tric','pron br fcr fcu fds ecr ed ecu',
+  'pir qf gmed gmax tfl ilp ili pso','sp ml vl ilf fem ac pop cr','sar gra pect am al rf vm vlm bf st smb',
+  'gas ts sol ta edl ehl pb plg'
+ ]
+ const close=pools.map(s=>s.split(' ')).find(group=>group.includes(k))||[]
+ const blocked=new Set([k,'tg',...overlap.map(s=>s.split(' ')).filter(group=>group.includes(k)).flat()])
+ const district=Object.keys(A).filter(a=>A[a].g===A[k].g)
+ const options=[]
+ for(const a of [...shuffle(close),...shuffle(district)]){
+  if(blocked.has(a)||!A[a]||options.includes(a))continue
+  options.push(a)
+  if(options.length===3)break
+ }
+ return shuffle([...options,k])
+}
+function startTest(list,retry=false){
+ test={questions:shuffle(list).map(k=>({k,options:alternatives(k)})),picks:[],at:0,retry}
+ document.title='Тест · Билет № '+n+' · Миология'
+ testQuestion()
+}
+function wrongKeys(){
+ return test.questions.filter(({k},i)=>test.picks[i]!==k).map(q=>q.k)
+}
+function testQuestion(){
+ const {questions,picks,at,retry}=test
+ const count=questions.length
+ window.scrollTo(0,0)
+ if(at===count){testResults();return}
+ const q=questions[at]
+ key=q.k;idx=T[n].indexOf(key);marks=true;video=false;answer=false
+ const item=A[key]
+ const exact=item.pics.findIndex(p=>p[4]!=='~')
+ side=Math.max(exact,0)
+ // For indirect landmarks use an unambiguous terminology question instead.
+ const translate=exact<0||key==='tg'
+ const prompt=key==='tg'?'Как вместе называются икроножная и камбаловидная мышцы?':
+  translate?'Как по-латыни называется «'+item.r.toLowerCase()+'»?':'Какая структура отмечена?'
+ const display=k=>A[k==='tg'?'ts':k]
+ const steps=questions.map(({k},i)=>`<i class="${i===at?'now':i>at?'':picks[i]===k?'yes':'no'}"></i>`).join('')
+ const options=q.options.map((k,i)=>`<button class="option" data-act="chooseAnswer:${i}"><span class="badge">${i+1}</span><span><strong>${display(k).l}</strong>${translate||key==='tg'?'':`<small>${display(k).r}</small>`}</span></button>`).join('')
+ main.innerHTML=`<div class="tools testbar"><h1>Билет № ${n}</h1><span class="mode">${retry?'Ошибки':'Тест'}</span>${btn('endTest','К билету','btn push')}</div>
+ <div class="stage training">
+  <section class="panel study" id="testimage">${scene(false)}
+   <div class="legend">${translate?'Пунктир показывает примерную область. Ориентируйся на название.':'Метка указывает на структуру или её номер на модели.'}</div>
+  </section>
+  <section class="panel exam">
+   <div class="between"><b>Вопрос ${at+1} из ${count}</b><span id="rightCount">Верно ${picks.filter((v,i)=>v===questions[i].k).length}</span></div>
+   <div class="track" aria-hidden="true">${steps}</div>
+   <h2 tabindex="-1">${prompt}</h2><div class="choices">${options}</div>
+   <div id="feedback" role="status"></div>
+  </section>
+ </div>`
+ $('#testimage .caption').remove()
+ if(key==='tg')$('.legend').textContent='В этом пункте билета смешаны два названия.'
+ setup($('#testimage'))
+ $('.exam h2').focus({preventScroll:true})
+}
+function chooseAnswer(i){
+ if(!test||test.at!==test.picks.length)return
+ const {questions,at,picks}=test,q=questions[at]
+ if(!q||!q.options[i])return
+ const pick=q.options[i],ok=pick===key
+ picks.push(pick)
+ answer=true
+ const target=A[key==='tg'?'ts':key]
+ main.querySelectorAll('.option').forEach((b,j)=>{
+  b.disabled=true
+  if(q.options[j]===key||j===i){
+   const right=q.options[j]===key
+   b.classList.add(right?'correct':'incorrect')
+   b.querySelector('.badge').textContent=right?'✓':'×'
+  }
+ })
+ $('.track .now').className=ok?'yes':'no'
+ $('#rightCount').textContent='Верно '+picks.filter((v,j)=>v===questions[j].k).length
+ const warn=dubious.includes(n+'.'+(idx+1))?' Формулировка пункта в билете неразборчива, сверь с оригиналом.':''
+ $('#feedback').innerHTML=`<div class="review ${ok?'':'miss'}"><strong>${ok?'Верно!':'Верный ответ — '+target.l}</strong><p>${target.r}</p><p>${A[key].t}${warn}</p></div>${btn('continueTest',at+1===questions.length?'Показать результат':'Следующий вопрос','btn primary')}`
+ const next=$('#feedback button')
+ next.focus({preventScroll:true})
+ if(next.getBoundingClientRect().bottom>window.innerHeight)next.scrollIntoView({block:'nearest'})
+}
+function testResults(){
+ const wrong=wrongKeys(),count=test.questions.length,score=count-wrong.length
+ const storageKey='myologyBest_'+n
+ let best=''
+ if(!test.retry){
+  try{
+   const record=Math.max(score,Number(localStorage.getItem(storageKey))||0)
+   localStorage.setItem(storageKey,String(record))
+   best=`<p class="muted">Лучший результат по билету на этом устройстве — ${record} из ${count}</p>`
+  }catch{}
+ }
+ const errors=wrong.map(k=>{
+  const chosen=test.picks[test.questions.findIndex(q=>q.k===k)]
+  const target=A[k==='tg'?'ts':k]
+  return `<div class="mistake"><span class="badge">${T[n].indexOf(k)+1}</span><div><b>${target.l}</b><p>${target.r}</p><small>Твой ответ — ${A[chosen].l}</small></div></div>`
+ }).join('')
+ main.innerHTML=`<section class="panel summary"><div class="between"><h1>Билет № ${n}</h1><span class="mode">${test.retry?'Работа над ошибками':'Результат'}</span></div>
+  <div class="score"><b>${score} из ${count}</b><h2>${wrong.length?'Правильных ответов':'Все ответы верны!'}</h2>${best}</div>
+  <div class="actions">${wrong.length?btn('mistakes','Повторить ошибки ('+wrong.length+')','btn primary'):''}${btn('again','Пройти заново',wrong.length?'btn':'btn primary')}${btn('endTest','К билету')}</div>
+  ${wrong.length?'<h2>Что повторить</h2>'+errors:''}</section>`
+ $('.actions button').focus({preventScroll:true})
+}
 window.onhashchange=route;route()
